@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { LanguagePicker, Localized } from "@/lib/i18n/language";
+import { Localized } from "@/lib/i18n/language";
 import { allEvidence, AS_OF } from "@/lib/demo-data";
 export default function EvidencePage() {
   const [id, setId] = useState<string | null>(null);
@@ -12,9 +12,7 @@ export default function EvidencePage() {
   return (
     <Localized>
       <main className="source-page">
-        <div className="source-toolbar">
-          <LanguagePicker />
-        </div>
+        
         <a href="/" className="text-button">
           Creator Risk Check / 返回工作台
         </a>

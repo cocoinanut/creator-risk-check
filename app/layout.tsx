@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { LanguageProvider } from "@/lib/i18n/language";
+
 
 export const metadata: Metadata = {
-  title: "Creator Risk Check | Creator 合作风险审核",
+  title: "Creator Risk Check | Partnership review",
   description:
-    "公开证据驱动的 Creator 合作风险审核工作台。包含公开资料检索与三个完全虚构的交互演示案例。",
+    "Review creator partnerships with documented evidence, source checks, campaign comparisons and a decision you can explain.",
   other: {
     "codex-preview": "development",
   },
@@ -21,9 +21,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="zh-CN">
+    <html lang="en">
       <body className="antialiased">
-        <LanguageProvider>{children}</LanguageProvider>
+        {children}
       </body>
     </html>
   );

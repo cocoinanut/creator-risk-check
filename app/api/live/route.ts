@@ -1,5 +1,6 @@
+import { lookup, readiness, type Settings } from "@/lib/live/platforms";
 import { env } from "cloudflare:workers";
-import { InputError, retrieve } from "@/lib/live/search";
+import { InputError, retrieve, targetFor } from "@/lib/live/search";
 const headers = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
@@ -11,11 +12,16 @@ function key() {
     env as unknown as Record<string, string>
   ).BRAVE_SEARCH_API_KEY?.trim();
 }
-export async function GET() {
+function local(request: Request) {
+  return ["127.0.0.1", "localhost", "[::1]"].includes(new URL(request.url).hostname);
+}
+const settings = env as unknown as Settings;
+export async function GET(request: Request) {
   return Response.json(
     {
       braveConfigured: Boolean(key()),
       providers: ["Wikipedia", "GDELT"],
+      platforms: local(request) ? readiness(settings) : null,
       scoringAvailable: false,
     },
     { headers },
@@ -70,10 +76,27 @@ export async function POST(request: Request) {
     } catch {
       throw new InputError("invalid_query");
     }
-    if (!data || !["discover", "report"].includes(data.action))
+    if (!data || !["discover", "report", "platform"].includes(data.action))
       throw new InputError("invalid_query");
-    if (data.action === "report" && data.confirmed !== true)
+    if (data.action !== "discover" && data.confirmed !== true)
       throw new InputError("identity_required");
+    if (data.action === "platform") {
+      if (!local(request) || !origin)
+        return Response.json({ error: "local_only" }, { status: 403, headers });
+      const target = typeof data.query === "string" && data.query.length <= 2048 ? targetFor(data.query) : null;
+      if (!target) throw new InputError("invalid_profile");
+      const {items, ...official} = await lookup(target, settings);
+      const a = official.account;
+      const sources = items?.length ? items : a ? [{
+        id:target.url,url:target.url,title:a.contentTitle || a.displayName,
+        excerpt:a.contentTitle ? a.displayName : (a.bio || target.name),
+        retrievedAt:official.retrievedAt,publishedAt:null,indexedAt:null,
+        provider:a.via,publisher:new URL(target.url).hostname,
+        scope:target.kind === "content" ? "official_content" : "official_profile",
+      }] : [];
+      return Response.json({ query: target.name, retrievedAt: official.retrievedAt, candidates: [],
+        sources, coverage: [], official, score: null, evidenceStrength: "low" }, { headers });
+    }
     if (data.action === "report") {
       if (now < gdeltNext)
         return Response.json(
@@ -83,7 +106,7 @@ export async function POST(request: Request) {
       gdeltNext = now + 6000;
     }
     const result = await retrieve(data.action, data.query, data.platform, {
-      braveKey: key(),
+      braveKey: data.includeBrave === true ? key() : undefined,
     });
     return Response.json(result, { headers });
   } catch (e) {

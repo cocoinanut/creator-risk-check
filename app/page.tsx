@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { LanguagePicker, Localized, useLanguage } from "@/lib/i18n/language";
+import { Localized } from "@/lib/i18n/language";
 import {
   Search,
   ShieldCheck,
@@ -71,7 +71,7 @@ const nav = [
   ["review", "人工核查"],
 ];
 export default function Home() {
-  const { language } = useLanguage();
+  
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<Creator | null>(null);
   const [searchResult, setSearchResult] = useState<ReturnType<
@@ -158,8 +158,8 @@ export default function Home() {
       context.registerTool(
         {
           name: "open_demo_creator",
-          title: "打开虚构 Creator 案例",
-          description: "仅打开内置演示案例，不进行真实检索或作出人工决定。",
+          title: "Open a fictional creator case",
+          description: "Opens a built-in demo only. Does not run a live search or make a human decision.",
           inputSchema: {
             type: "object",
             properties: {
@@ -172,7 +172,7 @@ export default function Home() {
           execute: async (input: unknown) => {
             const id = (input as { caseId?: string })?.caseId;
             const c = creators.find((c) => c.id === id);
-            if (!c) throw new Error("未知演示案例");
+            if (!c) throw new Error("Unknown demo case");
             openCase(c);
             await new Promise((r) =>
               requestAnimationFrame(() => requestAnimationFrame(r)),
@@ -203,7 +203,7 @@ export default function Home() {
       [c.id]: {
         ...(prev[c.id] || freshReview()),
         ...update,
-        updated: new Date().toLocaleString("zh-CN"),
+        updated: new Date().toLocaleString("en-GB"),
       },
     }));
   }
@@ -255,17 +255,17 @@ export default function Home() {
             Creator Risk Check<span className="demo-tag">演示工作台</span>
           </a>
           <div className="mode">
-            <LanguagePicker />
+            
             <span>DEMO</span>
             <a
               href="/live"
               className="live"
               title={
-                language === "en" ? "Search public sources" : "检索真实公开资料"
+                "Search public sources"
               }
             >
               <Globe size={13} />{" "}
-              {language === "en" ? "Live research" : "真实资料检索"}
+              {"Live research"}
             </a>
           </div>
         </header>
@@ -281,6 +281,7 @@ export default function Home() {
             </h1>
             <p>从一个账号开始，了解风险、合作潜力与下一步。</p>
             {searchForm}
+            <div style={{marginTop:16}}><a href="/review" style={{fontSize:14,fontWeight:600,color:"#146656"}}>{"Review your own materials →"}</a></div>
             <a
               href="/live"
               style={{
@@ -291,9 +292,7 @@ export default function Home() {
                 textDecoration: "underline",
               }}
             >
-              {language === "en"
-                ? "Looking up a real creator? Open Live research →"
-                : "想查真实 creator？进入真实资料检索 →"}
+              {"Looking up a real creator? Open Live research →"}
             </a>
             <div className="search-hint">
               支持 TikTok、Instagram、YouTube · 无需品牌名称或 campaign brief
@@ -1307,7 +1306,7 @@ export default function Home() {
                         <h4>局限与其他解释</h4>
                         <p>{e.limits}</p>
                         <a
-                          href={"/evidence?id=" + e.id + "&lang=" + language}
+                          href={"/evidence?id=" + e.id}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="source-link"

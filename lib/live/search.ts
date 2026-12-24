@@ -1,12 +1,12 @@
 /** Server-only public-source retrieval. No user-supplied URL is fetched. */
-export type Platform = "YouTube" | "Instagram" | "TikTok";
+export type Platform = "YouTube" | "Instagram" | "TikTok" | "Douyin" | "Xiaohongshu" | "GitHub" | "Bluesky" | "Apple Podcasts";
 export type Candidate = {
   id: string;
   name: string;
   url: string;
   description: string;
   platform: string;
-  kind: "profile" | "reference";
+  kind: "profile" | "reference" | "content";
 };
 export type Source = {
   id: string;
@@ -91,8 +91,24 @@ export function profile(value: string): Candidate | null {
   } else if (host === "tiktok.com" && /^\/@[\w.]{1,24}$/.test(path)) {
     platform = "TikTok";
     handle = path.slice(1);
+  } else if (host === "douyin.com" && /^\/user\/[a-zA-Z0-9_-]{5,150}$/.test(path)) {
+    platform = "Douyin";
+    handle = path.slice(6);
+  } else if (host === "xiaohongshu.com" && /^\/user\/profile\/[a-zA-Z0-9_-]{5,80}$/.test(path)) {
+    platform = "Xiaohongshu";
+    handle = path.slice(14);
+  } else if (host === "github.com" && /^\/[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(path)
+    && !/^\/(settings|login|signup|marketplace|orgs|trending|explore|features|pricing|about|topics|search)$/i.test(path)) {
+    platform = "GitHub";
+    handle = path.slice(1).toLowerCase();
+    const url = "https://github.com/" + handle;
+    return {id:url,url,name:"@"+handle,platform,kind:"profile",description:""};
+  } else if (host === "bsky.app" && /^\/profile\/(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z][a-z\d-]{0,62}$/i.test(path) && path.length <= 262) {
+    const name = path.slice(9).toLowerCase();
+    const url = "https://bsky.app/profile/" + name;
+    return {id:url,url,name:"@"+name,platform:"Bluesky",kind:"profile",description:""};
   } else return null;
-  const url = `https://${host}${path}`;
+  const url = `https://${platform === "Douyin" || platform === "Xiaohongshu" ? "www." : ""}${host}${path}`;
   return {
     id: url,
     name: handle,
@@ -102,27 +118,59 @@ export function profile(value: string): Candidate | null {
     kind: "profile",
   };
 }
+// A post is a distinct review target. Never merge it into an account by display name.
+export function targetFor(value: string): Candidate | null {
+  const person = profile(value);
+  if (person) return person;
+  const safe = publicUrl(value.startsWith("https://") ? value : "https://" + value);
+  if (!safe) return null;
+  const u = new URL(safe);
+  const host = u.hostname.replace(/^www\./, "");
+  const path = u.pathname.replace(/\/$/, "");
+  const item = (platform: Platform, name: string, url: string): Candidate =>
+    ({id:url, url, platform, name, kind:"content", description:""});
+  if (["youtube.com","m.youtube.com","youtu.be"].includes(host)) {
+    const id = host === "youtu.be" ? path.slice(1) :
+      path === "/watch" && u.searchParams.getAll("v").length === 1 ? u.searchParams.get("v") :
+      path.match(/^\/(?:shorts|live|embed)\/([\w-]{11})$/)?.[1];
+    if (id && /^[\w-]{11}$/.test(id))
+      return item("YouTube",id,"https://www.youtube.com/watch?v="+id);
+  }
+  const video = path.match(/^\/(@[\w.]{1,24})\/video\/(\d{15,22})$/);
+  if (host === "tiktok.com" && video)
+    return item("TikTok",video[1],"https://www.tiktok.com"+path);
+  const post = path.match(/^\/(p|reel|tv)\/([\w-]{5,32})$/);
+  if (host === "instagram.com" && post)
+    return item("Instagram",post[2],"https://www.instagram.com"+path+"/");
+  const show = path.match(/^\/([a-z]{2})\/podcast\/(?:[^/]+\/)?id([1-9]\d{2,13})$/i);
+  if (host === "podcasts.apple.com" && show)
+    return item("Apple Podcasts","id"+show[2],"https://podcasts.apple.com/"+show[1].toLowerCase()+"/podcast/id"+show[2]);
+  return null;
+}
 export function parseQuery(input: unknown, platform?: unknown) {
   if (typeof input !== "string") throw new InputError("invalid_query");
   const q = input.trim();
-  if (q.length < 2 || q.length > 180 || /[\x00-\x1f]/.test(q))
+  if (q.length < 2 || q.length > 2048 || /[\x00-\x1f]/.test(q))
     throw new InputError("invalid_query");
-  if (/^(https?:\/\/|www\.|(?:youtube|instagram|tiktok)\.com)/i.test(q)) {
-    const candidate = profile(q);
+  if (/^(https?:\/\/|www\.|(?:youtube|instagram|tiktok|douyin|xiaohongshu)\.com|xhslink\.com|v\.douyin\.com|m\.youtube\.com|youtu\.be|github\.com|bsky\.app|podcasts\.apple\.com)/i.test(q)) {
+    const candidate = targetFor(q);
     if (!candidate) throw new InputError("invalid_profile");
     return { q: candidate.name, candidate };
   }
+  if (q.length > 180) throw new InputError("invalid_query");
   if (q.startsWith("@")) {
-    if (!["YouTube", "Instagram", "TikTok"].includes(String(platform)))
+    if (!/^@[\w.\-\p{L}\p{N}]+$/u.test(q)) throw new InputError("invalid_profile");
+    if (!["YouTube", "Instagram", "TikTok", "GitHub", "Bluesky"].includes(String(platform)))
       throw new InputError("platform_required");
     const base =
+      platform === "GitHub" ? "github.com/" : platform === "Bluesky" ? "bsky.app/profile/" :
       platform === "YouTube"
         ? "youtube.com/"
         : platform === "TikTok"
           ? "tiktok.com/"
           : "instagram.com/";
     const candidate = profile(
-      base + (platform === "Instagram" ? q.slice(1) : q),
+      base + (platform === "Instagram" || platform === "GitHub" || platform === "Bluesky" ? q.slice(1) : q),
     );
     if (!candidate) throw new InputError("invalid_profile");
     return { q, candidate };
@@ -174,7 +222,7 @@ export async function retrieve(
     const response = await fetcher(url, {
       headers: { Accept: "application/json", ...headers },
       signal: AbortSignal.timeout(16000),
-      redirect: "error",
+      redirect: "manual",
     });
     if (!response.ok)
       throw new Error(
@@ -254,13 +302,15 @@ export async function retrieve(
       });
     }
   };
+  if (action === "report" && (candidate?.kind === "content" || ["Douyin","Xiaohongshu"].includes(candidate?.platform || "")))
+    throw new InputError("invalid_profile");
   if (candidate && action === "discover") {
     result.candidates = [candidate];
     result.coverage.push({
       provider: candidate.platform,
       status: "not_configured",
       count: 0,
-      scope: "profile_not_fetched",
+      scope: candidate.kind === "content" ? "content_not_fetched" : "profile_not_fetched",
     });
     return result;
   }
@@ -305,7 +355,7 @@ export async function retrieve(
         const base = `"${searchName}"`;
         const suffix =
           scope === "profiles"
-            ? " (site:youtube.com OR site:instagram.com OR site:tiktok.com)"
+            ? " (site:youtube.com OR site:instagram.com OR site:tiktok.com OR site:douyin.com OR site:xiaohongshu.com)"
             : scope === "response"
               ? locale === "zh"
                 ? " 回应 声明"

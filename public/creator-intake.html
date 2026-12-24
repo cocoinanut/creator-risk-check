@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><title>Creator partnership form · Creator Risk Check</title>
+<style>*{box-sizing:border-box}body{background:#f3f7f6;color:#17313c;font:15px/1.7 system-ui;margin:0}main{max-width:720px;margin:32px auto;padding:30px;background:white;border:1px solid #dce6e3;border-radius:16px}b{color:#126954}h1{clear:both;margin:10px 0;font-size:29px}p{font-size:14px;color:#4d6774}label{display:block;font-weight:600;margin:18px 0 5px}input:not([type=checkbox]),textarea,select{width:100%;border-radius:7px;border:1px solid #bdcecc;font:inherit;padding:9px;margin-top:5px}textarea{min-height:86px}button{background:#146656;color:white;border:0;border-radius:8px;font:inherit;padding:12px 22px;margin-top:18px}button:hover{background:#114e46}output{display:block;margin-top:15px;color:#146656}</style>
+<main><b>Creator Risk Check　/　Partnerships</b><h1>Creator partnership form</h1>
+<p>Open this file in a browser. Your answers stay on this device. Download the JSON file and send it to your partner along with any redacted screenshots. Leave out passwords, identity documents and other people’s personal information.</p>
+<form><label>Creator name *<input name="name" required maxlength="120"></label>
+<label>Public profile *<input type="url" name="profile" required pattern="https://.+" placeholder="https://"></label>
+<label>Content topics<input name="tags" placeholder="e.g. technology, lifestyle"></label>
+<label>Main audience and regions<input name="audience" placeholder="e.g. Singapore, students, photography enthusiasts"></label>
+<label>Recent partnerships and ad disclosures<textarea name="partnerships" placeholder="Include dates, brands, partnership types and original links"></textarea></label>
+<label>Past controversies, responses and corrective actions<textarea name="response" placeholder="If applicable, add original links, dates and follow-up actions"></textarea></label>
+<label>Fee per partnership<input type="number" name="price" min="0" step="0.01"></label>
+<label>Currency<select name="currency"><option>CNY</option><option>USD</option><option>EUR</option><option>GBP</option><option>HKD</option></select></label>
+<label>Deliverables, usage rights and exclusivity<textarea name="terms"></textarea></label>
+<label><input type="checkbox" required name="consent"> I consent to the recipient using these details to assess this partnership.</label>
+<button>Download completed form</button><output role="status"></output></form></main>
+<script>
+const statusLine=document.querySelector("output");
+const enDone="File created. Send it to your partner. Nothing was uploaded.";
+document.querySelector("form").onsubmit=function(e){e.preventDefault();const data={...Object.fromEntries(new FormData(this)),kind:"creator-intake-v1",consent:true,submittedAt:new Date().toISOString()};const a=document.createElement("a");a.download="creator-intake.json";a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);statusLine.textContent=enDone}</script></html>

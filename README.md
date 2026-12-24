@@ -1,14 +1,14 @@
 # Creator Risk Check
 
-A bilingual portfolio prototype for reviewing creator partnerships with visible evidence, uncertainty and human judgment.
+A local workspace for teams deciding whether to partner with a creator. Keep original evidence beside the claims it supports, compare candidates against one campaign brief, and export a decision with a clear rationale.
 
-[中文说明](README.zh-CN.md) · [Product decisions](docs/CASE_STUDY.md) · [Verification and limitations](qa/PUBLIC_RELEASE.md)
+[Quick start](#quick-start) · [Walk through a case](#walk-through-a-case) · [Review guide](docs/REVIEW_DESK.md) · [Public sources](docs/PLATFORM_SETUP.md) · [Testing](qa/QA.md)
 
-![Desktop demo](qa/desktop.png)
+![The Events tab shows a disclosure allegation, a repost and a creator response in chronological order. All three are pending verification.](qa/timeline.png)
 
-## Try the demo locally
+## Quick start
 
-Requires Node.js **22.13 or newer** and npm. No API key is needed for the fictional demo.
+You need **Node.js 22.13 or newer**, npm and Git. The sample cases and manual review workflow run without API keys. The interface, offline intake form and report templates are in English. Original evidence keeps its own language.
 
 ```sh
 git clone https://github.com/cocoinanut/creator-risk-check.git
@@ -17,63 +17,75 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed in the terminal (normally http://localhost:5173). Choose **English** in the language selector. Select a sample creator, inspect the evidence, and record a reasoned human decision.
+Open [the fictional review](http://localhost:5173/review?demo=1). If the terminal prints a different address, append `/review?demo=1` to it. Keep the server running while you work. Press **Control+C** to stop it.
 
-Try `Woodland Notes`, `Weekend Lab` or `Aran Outdoors`. Their identities, sources and scores are entirely fictional. A real name never receives a fictional report.
+For your own project, open [the review desk](http://localhost:5173/review). Use the same browser, hostname and port each time. Browser storage is separate for each address.
 
-## Two separate workspaces
+## Walk through a case
 
-| Workspace | What works | Boundary |
+A viewer says a camera review lacked an ad disclosure. A roundup repeats the claim, and the creator says they added a disclosure later. What can the team actually establish?
+
+1. Open **Events** for **Weekend Unboxed**. Three entries describe the same dispute. The repost adds no independent confirmation.
+2. Select a timeline entry to inspect its excerpt, publisher and verification status in **Evidence**. The separate sponsored review documents one disclosure. It cannot settle the earlier allegation.
+3. Open **Brand fit**, then **Compare**. The sample budget is CNY 18,000. Weekend Unboxed quotes CNY 16,000. Forest Notes quotes CNY 21,000 and matches a different audience segment.
+4. Open **Report**. The sample remains a draft because evidence still needs review. Export HTML or use **Print / PDF** to share the outstanding questions.
+
+The sample is fictional and resets on reload. It never replaces your saved workspace.
+
+![Two fictional candidates compared by content, audience, price, evidence coverage and next checks](qa/compare.png)
+
+## Choose a starting point
+
+| You have… | Open | What happens |
 | --- | --- | --- |
-| Demo `/` | Three fictional cases, six risk dimensions, evidence drawers, historical context, local review notes, Chinese / English | Scores are designed examples, not trained predictions or probabilities |
-| Public-source research `/live` | Identity selection, public search adapters, coverage and error reporting, manual evidence review, JSON export | No automated scoring, account verification, social-platform comments or audience demographics |
+| A spreadsheet, screenshots or pasted text | [Review desk](http://localhost:5173/review) | Import records, check their sources and group related events. |
+| A name, handle or public link | [Public search](http://localhost:5173/live) | Confirm the subject, inspect available sources, then bring selected research into the desk for review. |
+| A creator willing to share details | [Offline intake form](public/creator-intake.html) | Download the HTML file, send it to the creator and import the JSON they return. |
+| A question about the illustrative scoring model | [Scoring examples](http://localhost:5173/) | Explore three fictional cases and inspect the example weights and source records. |
 
-No hosted demo URL is claimed in this release. Publishing this repository makes the source and screenshots accessible; it does not deploy a public service.
+**Real creators receive no automatic risk score.** A missing result can mean a service was unavailable or an account was inaccessible. The reviewer records the decision, the evidence and any conditions.
 
-## Why this design
+## What runs locally
 
-Missing evidence is not treated as low risk. Same-name accounts are not merged automatically. Source excerpts remain leads for review, and the reviewer must explain a changed decision. See [the case study](docs/CASE_STUDY.md) for the design logic and its limits.
+| Capability | Setup | Data boundary |
+| --- | --- | --- |
+| Evidence review, comparisons and reports | Included | Workspace data stays in the current browser. |
+| Screenshot OCR and semantic suggestions | Optional macOS helper | Apple Vision and NaturalLanguage process inputs on the Mac. Keyword rules and manual review work without the helper. |
+| Public research | Optional [provider settings](docs/PLATFORM_SETUP.md) | Searches send queries or selected public URLs to the relevant providers. Availability varies. |
+| Cloud-assisted review | **Off by default** · [Set up later](docs/REVIEW_DESK.md#optional-cloud-analysis) | Each request requires explicit approval. Only the selected excerpts and temporary numbers are included as evidence. |
 
-![English interface](qa/language-switch.png)
-
-![Live research workspace](qa/live-desktop.png)
-
-## Optional public-source research
-
-Wikipedia and GDELT adapters require no key. Brave Search is optional:
+For local OCR on macOS, install the Xcode Command Line Tools and run the following in a **second terminal** from the repository root. Keep it running alongside the app.
 
 ```sh
-cp .env.example .env
+sh scripts/review-local.sh
 ```
 
-If `.env` already exists, edit it instead of overwriting it. Set `BRAVE_SEARCH_API_KEY` and restart. Keep keys server-side; never commit `.env` or `.dev.vars`. Search terms are sent to the selected providers. Availability, coverage and provider limits vary.
+## Save and share safely
 
-A provider outage returns an explicit coverage gap, never invented evidence. The project owner confirmed successful real-source retrieval acceptance on 2026-10-09. Credentials are configured privately in the runtime environment and intentionally excluded from GitHub. This confirmation was not independently rerun by the documentation reviewer. This prototype should not be presented as an autonomous commercial risk service.
+- **Back up** downloads a plaintext JSON file with your records and original screenshots. Store it privately. Restoring a backup replaces the current workspace after confirmation.
+- **Export HTML report** includes evidence excerpts and links. Screenshot files stay out of the report. Check the content before sharing it.
+- This is a single-reviewer application. It has no shared accounts, team permissions, hosted intake service or continuous monitoring. Keep the server on loopback.
 
-## Privacy and data
+## Development
 
-The repository uses fictional demo material and public-source adapters. It is not a distribution of employer/client research, private transcripts or internal templates. Review notes remain in the current browser's localStorage; clearing site storage removes them. JSON exports may contain your notes and retrieved material: review them before sharing. There is no multi-user storage or account system.
-
-Public hosting of Live requires access controls, durable rate limiting and provider spending limits. The local in-memory limiter is not a distributed quota system.
-
-## Verify and build
+The UI uses React and TypeScript with Vinext. The same research and analysis routes run in the local Workers preview and the packaged Mac server.
 
 ```sh
 npm test
 npx tsc --noEmit
 npm run build
-npm run start
 ```
 
-`start` serves the Cloudflare build locally. This project uses React, TypeScript, Vinext/Vite and Cloudflare Workers; it is not a drop-in standard Next.js deployment.
+| Path | Responsibility |
+| --- | --- |
+| [app/review](app/review) and [lib/review](lib/review) | Intake, local storage, evidence grouping, comparison and reports |
+| [app/live](app/live) and [lib/live](lib/live) | Identity selection, platform connectors and source coverage |
+| [app/api/analysis](app/api/analysis) | Server-side, opt-in cloud model adapter |
+| [lib/demo-data.ts](lib/demo-data.ts) | Fictional examples and illustrative scoring rules |
+| [tests](tests) | Offline regression tests with simulated provider responses |
 
-## Repository guide
+See the [design decisions](docs/CASE_STUDY.md), [verification notes](qa/QA.md) and [release boundaries](qa/PUBLIC_RELEASE.md). For help, [open an issue](https://github.com/cocoinanut/creator-risk-check/issues) with reproduction steps and fictional data. Omit credentials, private screenshots and workspace backups.
 
-- `app/page.tsx`: fictional review workspace.
-- `app/live/`: public-source research and human review.
-- `lib/demo-data.ts`: fictional evidence and transparent scoring rules.
-- `lib/live/search.ts`: fixed-provider retrieval and safe input parsing.
-- `tests/`: scoring, identity, provenance and API boundary checks.
-- `qa/`: screenshots and dated verification. Earlier screenshots depict the demo, not Live acceptance.
+## License
 
-This is an AI-assisted portfolio prototype. Product behavior, test results and unfinished capabilities are documented separately from claims of real-world impact. Third-party components retain their own licenses; no additional reuse license is granted for original project code in this release.
+Third-party components retain their own licenses. No additional reuse license is granted for the original project code in this release.

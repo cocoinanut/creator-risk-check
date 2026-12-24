@@ -192,3 +192,13 @@ test("Profile candidate discovery rejects indexed videos and preserves separate 
   assert.equal(r.candidates.length, 2);
   assert.notEqual(r.candidates[0].id, r.candidates[1].id);
 });
+test("Discovery parses a video without external requests and prevents searching by opaque content ID",async()=>{
+  const query="https://youtu.be/jNQXAC9IVRw?si=private";
+  let calls=0;
+  const config={fetcher:async()=>{calls++;throw Error("unexpected")}};
+  const r=await retrieve("discover",query,null,config);
+  assert.equal(r.candidates[0].kind,"content");
+  assert(!JSON.stringify(r).includes("private"));
+  await assert.rejects(()=>retrieve("report",query,null,config),/invalid_profile/);
+  assert.equal(calls,0);
+});

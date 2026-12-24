@@ -50,3 +50,5 @@ next-env.d.ts
 
 # Generated TypeScript build state
 *.tsbuildinfo
+
+/.review-local/

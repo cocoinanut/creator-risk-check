@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -13,7 +14,7 @@ import {
   X,
   Settings2,
 } from "lucide-react";
-import { LanguagePicker, useLanguage } from "@/lib/i18n/language";
+
 import {
   Sheet,
   SheetContent,
@@ -22,84 +23,46 @@ import {
   SheetClose,
 } from "@/components/ui/sheet";
 import type { Candidate, LiveResult, Source } from "@/lib/live/search";
+import { Directory, PlatformResult } from "./platform-ui";
+import type { Outcome } from "@/lib/live/platforms";
+import { publicUrl } from "@/lib/live/search";
 import "./live.css";
-const scopes: Record<string, [string, string]> = {
-  reference: [
-    "百科参考资料；不等于身份认证",
-    "Encyclopedia references; not identity verification",
-  ],
-  profiles: [
-    "搜索引擎索引中的主页候选",
-    "Profile candidates in the search index",
-  ],
-  recent: [
-    "近三年索引日期筛选；不保证完整覆盖",
-    "Index dates within three years; coverage is incomplete",
-  ],
-  response: [
-    "近三年公开回应关键词搜索",
-    "Public response queries within three years",
-  ],
-  history: [
-    "不限制日期的历史补充检索",
-    "Additional search without a date restriction",
-  ],
-  news_3months: [
-    "最近三个月新闻索引，最多 20 条",
-    "News index from the last three months, up to 20 items",
-  ],
-  web: ["网页搜索尚未配置", "Web search is not configured"],
-  profile_not_fetched: [
-    "仅解析主页链接，未获取平台资料",
-    "Profile URL parsed; platform data not retrieved",
-  ],
+type Report = LiveResult & { official?: Outcome };
+const scopes: Record<string, string> = {
+  reference: "Encyclopedia references; not identity verification",
+  profiles: "Profile candidates in the search index",
+  recent: "Index dates within three years; coverage is incomplete",
+  response: "Public response queries within three years",
+  history: "Additional search without a date restriction",
+  news_3months: "News index from the last three months, up to 20 items",
+  web: "Optional web search disabled",
+  official_content: "Public platform metadata, not a content assessment",
+  official_profile: "Platform profile, ownership unverified",
+  content_not_fetched: "Content URL parsed, not yet retrieved",
+  profile_not_fetched: "Profile URL parsed; platform data not retrieved",
 };
-const errors: Record<string, [string, string]> = {
-  invalid_query: [
-    "请输入 2–180 个字符的名字、@ID 或平台主页。请不要使用搜索运算符。",
-    "Enter a 2–180 character name, @handle or profile URL without search operators.",
-  ],
-  invalid_profile: [
-    "请输入 TikTok、Instagram 或 YouTube 的 HTTPS 主页链接。暂不支持视频、帖子或其他网站链接。",
-    "Use a TikTok, Instagram or YouTube HTTPS profile URL. Posts, videos and other sites are not supported.",
-  ],
-  platform_required: [
-    "请输入 @ID 所属的平台。",
-    "Choose the platform for this @handle.",
-  ],
-  identity_required: [
-    "请先确认检索对象。",
-    "Confirm the research subject first.",
-  ],
-  rate_limited: [
-    "检索暂时受限，请稍后重试。",
-    "Search is rate limited. Please try again later.",
-  ],
-  access_denied: [
-    "数据源拒绝访问，请检查服务密钥或访问权限。",
-    "Provider denied access. Check service credentials or access.",
-  ],
-  provider_error: [
-    "数据源未返回有效资料。",
-    "The provider did not return valid data.",
-  ],
-  connection_failed: [
-    "无法连接数据源或连接超时。",
-    "The provider could not be reached or timed out.",
-  ],
-  request_failed: [
-    "本次检索失败，请稍后重试。",
-    "Search failed. Please try again later.",
-  ],
+const errors: Record<string, string> = {
+  local_only: "Use a local address for platform access.",
+  invalid_query: "Enter a 2–180 character name, @handle or profile URL without search operators.",
+  invalid_profile: "Enter a supported HTTPS profile or content URL. Expand short links in your browser first.",
+  platform_required: "Choose the platform for this @handle.",
+  identity_required: "Confirm the research subject first.",
+  rate_limited: "Search is rate limited. Please try again later.",
+  access_denied: "Provider denied access. Check service credentials or access.",
+  provider_error: "The provider did not return valid data.",
+  connection_failed: "The provider could not be reached or timed out.",
+  request_failed: "Search failed. Please try again later.",
 };
 export default function LivePage() {
-  const { language } = useLanguage();
-  const t = (zh: string, en: string) => (language === "en" ? en : zh);
-  const pair = (p?: [string, string]) => (p ? t(...p) : "");
+
+
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [query, setQuery] = useState("");
+  const [includeBrave, setIncludeBrave] = useState(false);
   const [platform, setPlatform] = useState("");
-  const [result, setResult] = useState<LiveResult | null>(null);
+  const [result, setResult] = useState<Report | null>(null);
+  const [available, setAvailable] = useState<Record<string, boolean> | null>();
+  const [marks, setMarks] = useState<Record<string,string>>({});
   const [subject, setSubject] = useState<Candidate | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -110,19 +73,22 @@ export default function LivePage() {
     fetch("/api/live")
       .then((r) => {
         if (!r.ok) throw new Error();
-        return r.json() as Promise<{ braveConfigured: boolean }>;
+        return r.json() as Promise<{ braveConfigured: boolean; platforms: Record<string, boolean> | null }>;
       })
-      .then((d) => setConfigured(d.braveConfigured))
+      .then((d) => { setConfigured(d.braveConfigured); setAvailable(d.platforms); })
       .catch(() => setConfigured(null));
     return () => controller.current?.abort();
   }, []);
-  async function request(action: "discover" | "report", candidate?: Candidate) {
+  const [lastAction, setLastAction] = useState<"discover" | "report" | "platform">("discover");
+  async function request(action: "discover" | "report" | "platform", candidate?: Candidate) {
+    setLastAction(action);
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
     setBusy(action);
     setError("");
     setResult(null);
+    setMarks({});
     setDrawer(null);
     setFilter("all");
     if (action === "discover") setSubject(null);
@@ -135,17 +101,25 @@ export default function LivePage() {
         body: JSON.stringify({
           action,
           query: candidate
-            ? candidate.kind === "profile"
+            ? candidate.kind !== "reference"
               ? candidate.url
               : candidate.name
             : query,
           platform,
-          confirmed: action === "report",
+          confirmed: action !== "discover",
+          includeBrave: configured === true && includeBrave,
         }),
       });
-      const data = (await response.json()) as LiveResult & { error?: string };
+      const data = (await response.json()) as Report & { error?: string };
       if (!response.ok) throw new Error(data.error || "request_failed");
-      if (!abort.signal.aborted) setResult(data);
+      if (!abort.signal.aborted) {
+        if (action === "report" && result?.official && subject?.id === candidate?.id) {
+          data.official = result.official;
+          const original = result.sources.filter(s=>s.scope.startsWith("official_"));
+          data.sources = [...original,...data.sources.filter(s=>!original.some(item=>item.id===s.id))];
+        }
+        setResult(data);
+      }
     } catch (e) {
       if (!abort.signal.aborted)
         setError(
@@ -159,48 +133,43 @@ export default function LivePage() {
   }
   const date = (s: string | null) =>
     s
-      ? new Date(s).toLocaleString(language === "en" ? "en-GB" : "zh-CN", {
+      ? new Date(s).toLocaleString("en-GB", {
           timeZoneName: "short",
         })
-      : t("未提供，需打开原文核查", "Not supplied; check the original");
+      : "Not supplied; check the original";
   const list =
     result?.sources.filter((s) => filter === "all" || s.provider === filter) ||
     [];
   return (
     <div className="shell live-shell">
       <header className="topbar">
-        <a className="brand" href="/">
+        <Link className="brand" href="/">
           <span className="brandmark">
             <ScanLine size={24} />
           </span>
           Creator Risk Check
-        </a>
+        </Link>
         <div className="live-header-actions">
-          <a href="/" className="live-back">
-            <ArrowLeft size={15} /> {t("演示案例", "Demo cases")}
-          </a>
-          <LanguagePicker />
+          <Link href="/" className="live-back">
+            <ArrowLeft size={15} /> {"Demo cases"}
+          </Link>
+          <a className="review-goto" href="/review">{"Review desk"}</a>
+          
         </div>
       </header>
       <main className="live-main">
         <div className="live-heading">
           <div>
             <div className="live-kicker">
-              <span /> LIVE · {t("公开资料研究", "PUBLIC SOURCE RESEARCH")}
+              <span /> LIVE · {"PUBLIC SOURCE RESEARCH"}
             </div>
-            <h1>{t("从真实来源开始。", "Start with real sources.")}</h1>
+            <h1>{"Start with real sources."}</h1>
             <p>
-              {t(
-                "确认对象、查看证据，再作出合作判断。",
-                "Confirm the subject. Review the evidence. Make the decision.",
-              )}
+              {"Confirm the subject. Review the evidence. Make the decision."}
             </p>
           </div>
           <span className="live-pill">
-            {t(
-              "研究预览版 · 不自动评分",
-              "Research preview · no automated score",
-            )}
+            {"Research preview · no automated score"}
           </span>
         </div>
         <form
@@ -212,14 +181,11 @@ export default function LivePage() {
         >
           <Search size={21} />
           <input
-            aria-label={t("真实资料搜索", "Search public sources")}
-            placeholder={t(
-              "名字、@ID 或 TikTok / Instagram / YouTube 主页",
-              "Name, @handle or TikTok / Instagram / YouTube profile",
-            )}
+            aria-label={"Search public sources"}
+            placeholder={"Profile, public video, podcast URL, name or @handle"}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            maxLength={180}
+            maxLength={2048}
             required
             disabled={!!busy}
           />
@@ -229,20 +195,20 @@ export default function LivePage() {
             ) : (
               <Search size={17} />
             )}{" "}
-            {t("检索真实资料", "Search public sources")}
+            {"Search public sources"}
           </button>
         </form>
         {query.trim().startsWith("@") && (
           <label className="live-platform">
-            {t("这个 @ID 属于哪个平台？", "Which platform is this @handle on?")}
+            {"Which platform is this @handle on?"}
             <select
-              aria-label={t("账号平台", "Account platform")}
+              aria-label={"Account platform"}
               value={platform}
               onChange={(e) => setPlatform(e.target.value)}
               disabled={!!busy}
             >
-              <option value="">{t("请选择平台", "Choose platform")}</option>
-              {["YouTube", "Instagram", "TikTok"].map((p) => (
+              <option value="">{"Choose platform"}</option>
+              {["YouTube", "Instagram", "TikTok", "Bluesky", "GitHub"].map((p) => (
                 <option key={p}>{p}</option>
               ))}
             </select>
@@ -250,38 +216,26 @@ export default function LivePage() {
         )}
         <div className="live-source-note">
           <Globe size={15} />
-          <span>
-            {configured === true
-              ? t(
-                  "已配置网页搜索 · 同时尝试百科与新闻索引",
-                  "Web search configured · encyclopedia and news indexes also queried",
-                )
-              : configured === false
-                ? t(
-                    "基础公开源：Wikipedia + GDELT · 网页搜索待配置",
-                    "Basic public sources: Wikipedia + GDELT · web search not configured",
-                  )
-                : t(
-                    "数据源配置状态暂不可用",
-                    "Provider configuration status unavailable",
-                  )}
-          </span>
-          <a href="#live-setup">{t("数据源设置", "Source setup")}</a>
+          <span>{"Free sources by default"}</span>
+          {configured && <label><input type="checkbox" checked={includeBrave} onChange={e=>setIncludeBrave(e.target.checked)} />
+            {"Enable Brave Search (charges may apply)"}</label>}
+          <a href="#live-setup">{"Source setup"}</a>
         </div>
+        {!subject && !busy && <Directory available={available} pick={(url)=>{
+          setQuery(url); setResult(null); setError(""); setSubject(null);
+          document.querySelector<HTMLInputElement>(".live-search input")?.focus();
+        }} />}
         {busy && (
           <section className="live-panel live-loading" aria-live="polite">
             <LoaderCircle className="live-spin" />
             <div>
               <h2>
                 {busy === "discover"
-                  ? t("正在查找可能的对象…", "Finding potential matches…")
-                  : t("正在查询公开资料…", "Retrieving public sources…")}
+                  ? "Finding potential matches…"
+                  : "Retrieving public sources…"}
               </h2>
               <p>
-                {t(
-                  "数据源可能需要约 20–90 秒。平台受限或超时会单独显示。",
-                  "Providers may take 20–90 seconds. Restrictions and timeouts are reported separately.",
-                )}
+                {"Platform queries take up to 10 seconds. Public indexes may take 20–90 seconds."}
               </p>
             </div>
             <button
@@ -292,46 +246,40 @@ export default function LivePage() {
                 setSubject(null);
               }}
             >
-              {t("取消", "Cancel")}
+              {"Cancel"}
             </button>
           </section>
         )}
         {error && (
           <div className="live-error" role="alert">
-            {pair(errors[error])}
+            {errors[error]}
             <button
               onClick={() =>
-                request(subject ? "report" : "discover", subject || undefined)
+                request(lastAction, subject || undefined)
               }
             >
-              {t("重试", "Retry")}
+              {"Retry"}
             </button>
           </div>
         )}
         {result && !subject && (
           <section className="live-panel">
             <div className="live-section-head">
-              <h2>{t("01 / 确认检索对象", "01 / Confirm the subject")}</h2>
+              <h2>{"01 / Confirm the subject"}</h2>
               <span>
-                {result.candidates.length} {t("个候选", "candidates")}
+                {result.candidates.length} {"candidates"}
               </span>
             </div>
             <p className="live-muted">
-              {t(
-                "候选来自公开索引或你输入的链接，尚未核实账号归属。请打开来源确认；同名账号不会自动合并。百科条目也可能不是人物。",
-                "Candidates come from public indexes or your URL. Account ownership is unverified. Open the source before choosing; namesakes are never merged. Encyclopedia matches may not be people.",
-              )}
+              {"Check the profile first. Platform lookup contacts only that platform. Index search sends the query to public providers."}
             </p>
             {!result.candidates.length && (
               <div className="live-empty">
                 <h3>
-                  {t("未找到可确认的候选", "No candidate could be confirmed")}
+                  {"No candidate could be confirmed"}
                 </h3>
                 <p>
-                  {t(
-                    "没有匹配不代表没有风险。可以输入准确的社交平台主页继续，或配置网页搜索扩大范围。",
-                    "No match does not mean no risk. Try an exact social profile URL or configure web search for wider coverage.",
-                  )}
+                  {"No match does not mean no risk. Try an exact social profile URL or configure web search for wider coverage."}
                 </p>
               </div>
             )}
@@ -344,74 +292,73 @@ export default function LivePage() {
                   <strong>{c.name}</strong>
                   <small>
                     {c.platform} ·{" "}
-                    {c.kind === "profile"
-                      ? t("待核实主页", "Unverified profile")
-                      : t("参考条目", "Reference entry")}
+                    {c.kind === "content" ? "Content · owner unverified" : c.kind === "profile"
+                      ? "Unverified profile"
+                      : "Reference entry"}
                   </small>
                   <p>{c.description}</p>
                   <a href={c.url} target="_blank" rel="noopener noreferrer">
-                    {t("打开来源确认", "Check source")}{" "}
+                    {"Check source"}{" "}
                     <ExternalLink size={12} />
                   </a>
                 </div>
-                <button
-                  className="primary"
-                  onClick={() => request("report", c)}
-                >
-                  {t("选为检索对象", "Select subject")}
-                </button>
+                <div className="platform-actions">
+                  {c.kind !== "reference" && <button className="primary" onClick={() => request("platform", c)}>
+                    {"Check platform"}
+                  </button>}
+                  {c.kind !== "content" && !(["Douyin","Xiaohongshu"].includes(c.platform)) && <button className={c.kind === "profile" ? "alt-action" : "primary"} onClick={() => request("report", c)}>
+                    {"Search indexes"}
+                  </button>}
+                </div>
               </article>
             ))}
           </section>
         )}
         {result && subject && (
           <>
+            {result.official && <PlatformResult outcome={result.official} subject={subject}
+              web={subject.kind !== "content" && !result.coverage.length && !["Douyin", "Xiaohongshu"].includes(subject.platform) ? () => request("report", subject) : undefined}
+              retry={!result.coverage.length ? () => request("platform", subject) : undefined} />}
             <section className="live-risk-card">
               <div>
                 <div className="live-kicker">
-                  {t(
-                    "已选检索对象 · 账号归属待核实",
-                    "SELECTED SUBJECT · OWNERSHIP UNVERIFIED",
-                  )}
+                  {"SELECTED SUBJECT · OWNERSHIP UNVERIFIED"}
                 </div>
-                <h2>{subject.name}</h2>
+                <h2>{result.official?.account?.contentTitle || subject.name}</h2>
                 <a href={subject.url} target="_blank" rel="noopener noreferrer">
                   {subject.platform} <ExternalLink size={14} />
                 </a>
                 <p>
-                  {t(
-                    "需人工复核。当前仅检索到资料线索，尚不足以判断合作风险或推荐品牌品类。",
-                    "Human review required. Retrieved leads are not sufficient to judge partnership risk or recommend brand categories.",
-                  )}
+                  {"Verify account ownership, original content and responses before deciding."}
                 </p>
                 <small>
-                  {t("检索时间：", "Retrieved: ")}
+                  {"Retrieved: "}
                   {date(result.retrievedAt)}
                 </small>
               </div>
               <div className="live-no-score">
                 <strong>—</strong>
-                <b>{t("无法评分", "Not scored")}</b>
-                <span>{t("证据充分度：低", "Evidence sufficiency: low")}</span>
+                <b>{"Not scored"}</b>
+                <span>{"Evidence sufficiency: low"}</span>
               </div>
             </section>
             <div className="live-stats">
               <div>
                 <strong>{result.sources.length}</strong>
-                <span>{t("条去重来源线索", "deduplicated source leads")}</span>
+                <span>{"deduplicated source leads"}</span>
               </div>
               <div>
                 <strong>
-                  {result.coverage.filter((c) => c.status === "checked").length}
+                  {result.coverage.filter((c) => c.status === "checked").length + (result.official?.status === "checked" ? 1 : 0)}
                 </strong>
                 <span>
-                  {t("项查询成功返回", "queries returned successfully")}
+                  {"queries returned successfully"}
                 </span>
               </div>
               <div>
                 <strong>0 / 6</strong>
                 <span>
-                  {t("个维度可自动评分", "dimensions ready for auto-scoring")}
+                  {"dimensions ready for auto-scoring"}
                 </span>
               </div>
             </div>
@@ -419,17 +366,14 @@ export default function LivePage() {
               <section className="live-panel">
                 <div className="live-section-head">
                   <h2>
-                    {t(
-                      "02 / 真实来源与证据线索",
-                      "02 / Sources & evidence leads",
-                    )}
+                    {"02 / Sources & evidence leads"}
                   </h2>
                   <select
-                    aria-label={t("筛选来源", "Filter sources")}
+                    aria-label={"Filter sources"}
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
                   >
-                    <option value="all">{t("全部来源", "All sources")}</option>
+                    <option value="all">{"All sources"}</option>
                     {[...new Set(result.sources.map((s) => s.provider))].map(
                       (p) => (
                         <option key={p}>{p}</option>
@@ -438,17 +382,11 @@ export default function LivePage() {
                   </select>
                 </div>
                 <p className="live-muted">
-                  {t(
-                    "以下为索引返回的原始标题和摘要，可能有同名误匹配。尚未阅读全文、核实指称或寻找完整回应，不能视为已证实事件。",
-                    "These are original index titles and snippets, which may refer to namesakes. Full articles, allegations and responses have not been verified; these are not confirmed events.",
-                  )}
+                  {"Check original links for identity and context. Metadata and search results cannot substantiate claims alone."}
                 </p>
                 {!list.length && (
                   <div className="live-empty">
-                    {t(
-                      "当前没有可展示的来源。请查看下方覆盖情况，或稍后重新检索。",
-                      "No sources to display. Check coverage below or search again later.",
-                    )}
+                    {"No sources. Add original evidence under Human review."}
                   </div>
                 )}
                 {list.map((s) => (
@@ -465,29 +403,26 @@ export default function LivePage() {
                     </button>
                     <p>
                       {s.excerpt ||
-                        t(
-                          "该索引仅提供标题与链接，未提供正文摘录。",
-                          "This index supplied a title and link without a content excerpt.",
-                        )}
+                        "This index supplied a title and link without a content excerpt."}
                     </p>
                     <div className="live-source-bottom">
-                      <span>{t("待核查线索", "Unreviewed lead")}</span>
+                      <span>{markLabel(marks[s.id])}</span>
                       <button onClick={() => setDrawer(s)}>
                         <FileText size={14} />{" "}
-                        {t("查看证据详情", "Evidence details")}
+                        {"Evidence details"}
                       </button>
                     </div>
                   </article>
                 ))}
               </section>
-              <ReviewPanel key={subject.id} subject={subject} result={result} />
+              <ReviewPanel key={subject.id} subject={subject} result={result} onMarks={setMarks} />
             </div>
           </>
         )}
-        {result && (
+        {result && result.coverage.length > 0 && !result.candidates.some(c=>c.kind !== "reference") && (
           <section className="live-panel">
             <div className="live-section-head">
-              <h2>{t("来源覆盖与资料缺口", "Source coverage & gaps")}</h2>
+              <h2>{"Source coverage & gaps"}</h2>
               <small>{date(result.retrievedAt)}</small>
             </div>
             <div className="live-coverage">
@@ -496,32 +431,26 @@ export default function LivePage() {
                   <strong>{c.provider}</strong>
                   <span className={"coverage-state " + c.status}>
                     {c.status === "checked"
-                      ? t("已查询", "Queried")
+                      ? "Queried"
                       : c.status === "unavailable"
-                        ? t("未获取", "Unavailable")
-                        : t("未配置", "Not configured")}
+                        ? "Unavailable"
+                        : "Not configured"}
                   </span>
-                  <p>{pair(scopes[c.scope])}</p>
+                  <p>{scopes[c.scope]}</p>
                   <small>
                     {c.status === "checked"
-                      ? `${c.count} ${t("条索引结果；不代表资料完整", "indexed results; not comprehensive")}`
+                      ? `${c.count} ${"indexed results; not comprehensive"}`
                       : c.error
-                        ? pair(errors[c.error])
-                        : t(
-                            "此次未获取该源资料",
-                            "No data retrieved from this source",
-                          )}
+                        ? errors[c.error]
+                        : "No data retrieved from this source"}
                   </small>
                 </div>
               ))}
             </div>
             <div className="live-gap">
-              <strong>{t("本次尚未覆盖", "Not covered in this search")}</strong>
+              <strong>{"Not covered in this search"}</strong>
               <p>
-                {t(
-                  "TikTok / Instagram / YouTube 平台内完整历史、视频画面及音频、已删除内容、评论样本、授权粉丝数据、商业合同与后台表现。仅有网页索引不等于已审核对应平台。新闻索引只查询近三个月；三年内容和重大旧事仍需补查。",
-                  "Complete TikTok / Instagram / YouTube histories, video/audio, deleted content, comment samples, authorized audience data, contracts and private performance. Indexed pages do not constitute a platform audit. The news index queries only three months; three-year content and material older events still need review.",
-                )}
+                {"Complete platform histories, video/audio, deleted content, comment samples, authorized audience data, contracts and private performance. Indexed pages do not constitute a platform audit. The news index queries only three months; three-year content and material older events still need review."}
               </p>
             </div>
           </section>
@@ -530,32 +459,23 @@ export default function LivePage() {
           <div className="live-intro">
             <div>
               <span>01</span>
-              <h3>{t("确认人物", "Confirm identity")}</h3>
+              <h3>{"Confirm identity"}</h3>
               <p>
-                {t(
-                  "名字先消歧，@ID 先选平台。",
-                  "Disambiguate names and choose a platform for handles.",
-                )}
+                {"Disambiguate names and choose a platform for handles."}
               </p>
             </div>
             <div>
               <span>02</span>
-              <h3>{t("查看真实来源", "Inspect real sources")}</h3>
+              <h3>{"Inspect real sources"}</h3>
               <p>
-                {t(
-                  "保留原始链接、查询日期和缺口。",
-                  "Keep original links, retrieval dates and coverage gaps.",
-                )}
+                {"Keep original links, retrieval dates and coverage gaps."}
               </p>
             </div>
             <div>
               <span>03</span>
-              <h3>{t("留下审核依据", "Record your review")}</h3>
+              <h3>{"Record your review"}</h3>
               <p>
-                {t(
-                  "核查原文与回应，再作人工判断。",
-                  "Verify original material and responses before deciding.",
-                )}
+                {"Verify original material and responses before deciding."}
               </p>
             </div>
           </div>
@@ -564,43 +484,33 @@ export default function LivePage() {
           <summary>
             <span className="live-setup-label">
               <Settings2 size={17} aria-hidden="true" />
-              {t("数据源设置与能力边界", "Source setup & capabilities")}
+              {"Source setup & capabilities"}
             </span>
           </summary>
           <div>
-            <h3>{t("基础公开源", "Basic public sources")}</h3>
+            <h3>{"Official platform setup"}</h3>
+            <p>{"Set private .dev.vars using .env.example and restart. TikTok supports public lookup attempts. Douyin and Xiaohongshu require pre-authorized accounts, Instagram account metrics require a professional account, and YouTube channel metrics require an API key."}</p>
+            <h3>{"Basic public sources"}</h3>
             <p>
-              {t(
-                "Wikipedia 和 GDELT 无需在此配置密钥，但可用性受网络和提供方限制。百科只帮助确认检索对象，新闻索引只提供线索。此模式不覆盖所有 creator。",
-                "Wikipedia and GDELT need no API key here, but access depends on the network and provider. Encyclopedia entries help identify subjects; news indexes provide leads. Many creators will not be covered.",
-              )}
+              {"Wikipedia and GDELT need no API key here, but access depends on the network and provider. Encyclopedia entries help identify subjects; news indexes provide leads. Many creators will not be covered."}
             </p>
             <h3>Brave Search</h3>
             <p>
-              {t(
-                "在项目 .env 文件中设置 BRAVE_SEARCH_API_KEY 并重新启动。密钥仅在服务器读取，不要填写到搜索框或上传 GitHub。线上部署需要单独设置服务器密钥。",
-                "Set BRAVE_SEARCH_API_KEY in the project .env file and restart. Keys stay on the server; never enter them in search or commit them to GitHub. Hosted deployments require a separate server secret.",
-              )}
+              {"Set BRAVE_SEARCH_API_KEY in the project .dev.vars file and restart. Keys stay on the server; never enter them in search or commit them to GitHub. Hosted deployments require a separate server secret."}
             </p>
             <p>
-              {t(
-                "配置后：候选检索最多调用 1 次，资料检索最多调用 3 次（近三年、回应、历史补查），费用与使用限制以你的服务方案为准。",
-                "When configured: candidate search makes up to one request; research makes up to three (recent, responses, historical). Charges and limits depend on your provider plan.",
-              )}
+              {"When configured: candidate search makes up to one request; research makes up to three (recent, responses, historical). Charges and limits depend on your provider plan."}
             </p>
             <a
               href="https://api-dashboard.search.brave.com/documentation/quickstart"
               target="_blank"
               rel="noopener noreferrer"
             >
-              {t("官方配置说明", "Official setup guide")}{" "}
+              {"Official setup guide"}{" "}
               <ExternalLink size={13} />
             </a>
             <p>
-              {t(
-                "当前版本不生成 AI 风险判断。搜索摘录只能提供线索；评分、受众与品牌适配需要更完整的原始材料和审核方法。",
-                "This version does not generate AI risk judgments. Search snippets are leads; scores, audiences and brand fit need fuller original material and a validated review method.",
-              )}
+              {"This version does not generate AI risk judgments. Search snippets are leads; scores, audiences and brand fit need fuller original material and a validated review method."}
             </p>
           </div>
         </details>
@@ -614,24 +524,18 @@ export default function LivePage() {
         <SheetContent className="live-drawer" showCloseButton={false}>
           <SheetClose
             className="live-drawer-close"
-            aria-label={t("关闭证据", "Close evidence")}
+            aria-label={"Close evidence"}
           >
             <X size={20} />
           </SheetClose>
-          <SheetTitle>{t("来源证据详情", "Source details")}</SheetTitle>
+          <SheetTitle>{"Source details"}</SheetTitle>
           <SheetDescription>
-            {t(
-              "真实索引记录 · 内容与归属尚待核实",
-              "Real index record · content and attribution unverified",
-            )}
+            {"Source record · content and attribution unverified"}
           </SheetDescription>
           {drawer && (
             <>
               <span className="live-pill">
-                {t(
-                  "待核查线索 · 非事实认定",
-                  "Unreviewed lead · not a finding",
-                )}
+                {markLabel(marks[drawer.id])} · {"Not a finding"}
               </span>
               <h2>{drawer.title}</h2>
               <a
@@ -640,50 +544,38 @@ export default function LivePage() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {t("打开原始来源", "Open original source")}{" "}
+                {"Open original source"}{" "}
                 <ExternalLink size={15} />
               </a>
               <p className="live-url">{drawer.url}</p>
               <dl>
-                <dt>{t("发布者 / 数据提供方", "Publisher / provider")}</dt>
+                <dt>{"Publisher / provider"}</dt>
                 <dd>
                   {drawer.publisher} / {drawer.provider}
                 </dd>
-                <dt>{t("原始发布日期", "Original publication date")}</dt>
+                <dt>{"Original publication date"}</dt>
                 <dd>{date(drawer.publishedAt)}</dd>
                 <dt>
-                  {t(
-                    "索引发现或更新日期（非发布日期）",
-                    "Index discovery or update date (not publication)",
-                  )}
+                  {"Index discovery or update date (not publication)"}
                 </dt>
                 <dd>{date(drawer.indexedAt)}</dd>
-                <dt>{t("本次查询日期", "Retrieved at")}</dt>
+                <dt>{"Retrieved at"}</dt>
                 <dd>{date(drawer.retrievedAt)}</dd>
               </dl>
-              <h3>{t("索引摘录", "Index excerpt")}</h3>
+              <h3>{"Source excerpt"}</h3>
               <p>
                 {drawer.excerpt ||
-                  t(
-                    "数据源没有返回正文摘录。请打开来源阅读。",
-                    "No content excerpt was returned. Open the source to read it.",
-                  )}
+                  "No content excerpt was returned. Open the source to read it."}
               </p>
-              <h3>{t("支持什么判断", "What this supports")}</h3>
+              <h3>{"What this supports"}</h3>
               <p>
-                {t(
-                  "仅支持该数据源在查询时返回了这条线索。不能单独证明事件属实、账号归属或当前合作风险。",
-                  "Only that the provider returned this lead at retrieval time. It does not independently establish an event, account ownership or current partnership risk.",
-                )}
+                {"Only that the provider returned this lead at retrieval time. It does not independently establish an event, account ownership or current partnership risk."}
               </p>
               <h3>
-                {t("局限与不同解释", "Limitations & alternative explanations")}
+                {"Limitations & alternative explanations"}
               </h3>
               <p>
-                {t(
-                  "摘要可能截断、过时或指向同名人物；转载可能重复同一事件；索引日期可能是更新或发现日期。需检查原文、当事人回应、事件后续及独立来源。没有负面结果不等于低风险。",
-                  "Snippets may be truncated, outdated or about a namesake. Reposts may repeat one event. Index dates may reflect discovery or updates. Check originals, responses, follow-ups and independent sources. No negative results does not imply low risk.",
-                )}
+                {"Snippets may be truncated, outdated or about a namesake. Reposts may repeat one event. Index dates may reflect discovery or updates. Check originals, responses, follow-ups and independent sources. No negative results does not imply low risk."}
               </p>
             </>
           )}
@@ -692,7 +584,14 @@ export default function LivePage() {
     </div>
   );
 }
+function markLabel(mark: string) {
+  return ({relevant:"Relevant", claim:"Unverified claim",
+    opinion:"Opinion", excluded:"Excluded"} as Record<string,string>)[mark] || "Unreviewed lead";
+}
+type Evidence = { url:string; excerpt:string; event:string; role:string };
 type Review = {
+  evidence: Evidence[];
+  snapshot?: string;
   checked: boolean[];
   notes: string;
   decision: string;
@@ -700,6 +599,7 @@ type Review = {
   sourceStates: Record<string, string>;
 };
 const emptyReview = (): Review => ({
+  evidence: [],
   checked: [false, false, false],
   notes: "",
   decision: "pending",
@@ -708,19 +608,26 @@ const emptyReview = (): Review => ({
 });
 function ReviewPanel({
   subject,
-  result,
+  result, onMarks,
 }: {
   subject: Candidate;
-  result: LiveResult;
+  result: Report;
+  onMarks: (marks: Record<string, string>) => void;
 }) {
-  const { language } = useLanguage();
-  const t = (zh: string, en: string) => (language === "en" ? en : zh);
-  const [review, setReview] = useState<Review>(emptyReview);
-  const [ready, setReady] = useState(false);
-  const [saved, setSaved] = useState(true);
+
+  const [entry, setEntry] = useState<Evidence>({url:subject.kind === "content" ? subject.url : "",excerpt:"",event:"",role:"original"});
+  const [feedback, setFeedback] = useState("");
+
+  const roles: Record<string,string> = {original:"Original", repost:"Repost", response:"Response", followup:"Follow-up", claim:"Allegation"};
+  const snapshot = JSON.stringify([result.official?.account ?? null, result.sources.map(s=>[s.id,s.title,s.excerpt]).sort(),result.coverage.map(c=>[c.provider,c.status])]);
   const key = `creator-risk-live-review-v1:${subject.id}`;
-  useEffect(() => {
+  const [initial] = useState(() => {
+    let previous = false;
+    let history: {at:string; contents:string}[] = [];
+    let review = emptyReview();
     try {
+      const archive = JSON.parse(localStorage.getItem(key+":history") || "[]");
+      if (Array.isArray(archive)) history = archive.filter(x=>x && typeof x.contents==="string" && typeof x.at==="string");
       const r = JSON.parse(localStorage.getItem(key) || "null");
       if (
         r &&
@@ -733,35 +640,53 @@ function ReviewPanel({
         r.sourceStates &&
         typeof r.sourceStates === "object"
       )
-        setReview(r);
+      {
+        const evidence = Array.isArray(r.evidence) ? r.evidence.filter((e:Evidence)=>e && typeof e.url==="string" && publicUrl(e.url) && typeof e.excerpt==="string" && typeof e.event==="string" && typeof e.role==="string") : [];
+        if (r.snapshot === snapshot) review = {...r,evidence};
+        else {
+          previous = true;
+          review = {...emptyReview(), evidence, notes:[r.notes,r.reason].filter(Boolean).join("\n")};
+        }
+      }
+      return {review, previous, history, saved:true};
     } catch {
-      setSaved(false);
+      return {review, previous, history, saved:false};
     }
-    setReady(true);
-  }, [key]);
-  useEffect(() => {
-    if (!ready) return;
+  });
+  const [history, setHistory] = useState(initial.history);
+  const [review, setReview] = useState<Review>(initial.review);
+  const [saved, setSaved] = useState(initial.saved);
+  const previous = initial.previous;
+  useEffect(() => { onMarks(review.sourceStates); }, [review.sourceStates, onMarks]);
+  function update(change: Partial<Review>) {
+    const next = {...review,...change};
+    setReview(next);
     try {
-      localStorage.setItem(key, JSON.stringify(review));
+      localStorage.setItem(key, JSON.stringify({...next,snapshot}));
       setSaved(true);
-    } catch {
-      setSaved(false);
-    }
-  }, [ready, review, key]);
-  const update = (r: Partial<Review>) => setReview((v) => ({ ...v, ...r }));
-  const draft = review.decision !== "pending" && !review.reason.trim();
-  function download() {
-    const payload = {
-      schemaVersion: 1,
-      exportedAt: new Date().toISOString(),
-      subject,
-      retrieval: result,
-      humanReview: review,
-      reviewStatus: draft ? "draft" : "recorded",
-      automatedScore: null,
-    };
+    } catch { setSaved(false); }
+  }
+  const cited = result.sources.filter(s=>review.sourceStates[s.id]==="relevant").map(s=>s.url);
+  const draft = review.decision === "pending" || !review.reason.trim() || !review.checked.every(Boolean)
+    || (!cited.length && !review.evidence.some(e=>["original","response","followup"].includes(e.role)));
+  function exportData() {
+    return JSON.stringify({
+      schemaVersion: 2, exportedAt: new Date().toISOString(), subject, retrieval: result,
+      humanReview: {...review,snapshot:undefined}, relevantSources: cited,
+      reviewStatus: draft ? "draft" : "recorded", automatedScore: null,
+    }, null, 2);
+  }
+  function archive() {
+    try {
+      const next = [{at:new Date().toISOString(), contents:exportData()},...history].slice(0,5);
+      localStorage.setItem(key+":history", JSON.stringify(next));
+      setHistory(next);
+      setFeedback("Snapshot saved locally.");
+    } catch { setFeedback("Could not save. Download instead."); }
+  }
+  function download(contents: string) {
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify(payload, null, 2)], {
+      new Blob([contents], {
         type: "application/json",
       }),
     );
@@ -772,37 +697,55 @@ function ReviewPanel({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   const checks = [
-    t(
-      "核实主页与本人归属；跨平台合并需要公开互链或本人声明。",
-      "Verify account ownership; cross-platform merging needs public links or a creator statement.",
-    ),
-    t(
-      "阅读原始内容、回应及后续；将转载去重，区分事实、指称和评论。",
-      "Read originals, responses and follow-ups; deduplicate reposts and separate facts, allegations and opinions.",
-    ),
-    t(
-      "向 creator 索取近期合作披露、授权受众数据与重大旧事的处理说明。",
-      "Request recent sponsorship disclosures, authorized audience data and explanations of material past events.",
-    ),
+    "Verify account ownership; cross-platform merging needs public links or a creator statement.",
+    "Read originals, responses and follow-ups; deduplicate reposts and separate facts, allegations and opinions.",
+    "Request recent sponsorship disclosures, authorized audience data and explanations of material past events.",
   ];
   return (
     <aside className="live-panel live-review">
       <div className="live-section-head">
-        <h2>{t("03 / 人工核查", "03 / Human review")}</h2>
+        <h2>{"03 / Human review"}</h2>
         <span>{review.checked.filter(Boolean).length}/3</span>
       </div>
       <p className="live-muted">
-        {t(
-          "人工记录保存在此浏览器，不会改变自动分数。",
-          "Human notes are saved in this browser and do not create an automated score.",
-        )}
+        {"Saved in this browser. Save a snapshot before adding indexes or changing the review."}
       </p>
+      {previous && <p className="review-alert">{"Sources changed or came from an older version. Notes and evidence retained. Review again."}</p>}
+      <details className="evidence-editor" open={!result.sources.length}>
+        <summary>{"Add evidence"} · {review.evidence.length}</summary>
+        <form onSubmit={e=>{
+          e.preventDefault();
+          const url = publicUrl(entry.url.trim());
+          if(!url || !entry.excerpt.trim() || !entry.event.trim()) return setFeedback("Add an event, a valid HTTPS source and an excerpt.");
+          if(review.evidence.some(v=>v.url===url && v.event===entry.event.trim())) return setFeedback("Source already added to this event.");
+          update({evidence:[...review.evidence,{...entry,url,event:entry.event.trim(),excerpt:entry.excerpt.trim()}]});
+          setEntry({...entry,url:"",excerpt:""});
+          setFeedback("");
+        }}>
+          <label>{"Event · use the same name to group"}
+            <input required maxLength={100} value={entry.event} onChange={e=>setEntry({...entry,event:e.target.value})}/></label>
+          <label>{"Source type"}<select value={entry.role} onChange={e=>setEntry({...entry,role:e.target.value})}>
+            {Object.entries(roles).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
+          <label>{"Source URL"}<input type="url" required placeholder="https://" maxLength={2048} value={entry.url} onChange={e=>setEntry({...entry,url:e.target.value})}/></label>
+          <label>{"Excerpt and date"}<textarea required maxLength={2500} value={entry.excerpt} onChange={e=>setEntry({...entry,excerpt:e.target.value})}/></label>
+          <button className="alt-action">{"Add evidence"}</button>
+        </form>
+      </details>
+      {[...new Set(review.evidence.map(e=>e.event))].map(event=><section className="review-event" key={event}>
+        <b>{event}</b>
+        {review.evidence.filter(e=>e.event===event).map(e=><div key={e.url}>
+          <a href={e.url} target="_blank" rel="noopener noreferrer">{roles[e.role]} ↗</a>
+          <p>{e.excerpt}</p>
+          <button type="button" onClick={()=>update({evidence:review.evidence.filter(v=>v!==e)})}>{"Remove"}</button>
+        </div>)}
+      </section>)}
+      <span aria-live="polite">{feedback}</span>
       {checks.map((c, i) => (
         <label className="live-check" key={i}>
           <input
             type="checkbox"
             checked={review.checked[i]}
-            disabled={!ready}
+
             onChange={(e) =>
               update({
                 checked: review.checked.map((v, j) =>
@@ -815,53 +758,47 @@ function ReviewPanel({
         </label>
       ))}
       <label>
-        {t("人工合作判断", "Human partnership decision")}
+        {"Human partnership decision"}
         <select
           value={review.decision}
-          disabled={!ready}
+
           onChange={(e) => update({ decision: e.target.value })}
         >
           <option value="pending">
-            {t("需人工复核", "Further review required")}
+            {"Further review required"}
           </option>
           <option value="candidate">
-            {t("可进入候选（人工判断）", "Consider for shortlist (human)")}
+            {"Consider for shortlist (human)"}
           </option>
           <option value="hold">
-            {t("建议暂缓（人工判断）", "Recommend holding (human)")}
+            {"Recommend holding (human)"}
           </option>
         </select>
       </label>
       <label>
-        {t("判断依据与待解决问题", "Reasoning & unresolved questions")}
+        {"Reasoning & unresolved questions"}
         <textarea
           value={review.reason}
-          disabled={!ready}
+
           maxLength={5000}
           onChange={(e) => update({ reason: e.target.value })}
-          placeholder={t(
-            "引用具体来源；说明资料缺口对判断的影响。",
-            "Cite sources and explain how gaps affect your decision.",
-          )}
+          placeholder={"Cite sources and explain how gaps affect your decision."}
         />
       </label>
       {draft && (
         <small className="live-error">
-          {t(
-            "草稿：填写依据后才记为人工判断。",
-            "Draft: add reasoning to record a human decision.",
-          )}
+          {"Draft · choose a decision, complete checks, give reasons and mark a relevant source or add primary evidence."}
         </small>
       )}
       <details>
-        <summary>{t("逐条标记来源", "Triage each source")}</summary>
+        <summary>{"Triage each source"}</summary>
         {result.sources.map((s) => (
           <label className="live-triage" key={s.id}>
             <a href={s.url} target="_blank" rel="noopener noreferrer">
               {s.title} <ExternalLink size={11} />
             </a>
             <select
-              aria-label={`${t("来源标记", "Source status")}: ${s.title}`}
+              aria-label={`${"Source status"}: ${s.title}`}
               value={review.sourceStates[s.id] || "unreviewed"}
               onChange={(e) =>
                 update({
@@ -872,28 +809,28 @@ function ReviewPanel({
                 })
               }
             >
-              <option value="unreviewed">{t("未核查", "Unreviewed")}</option>
+              <option value="unreviewed">{"Unreviewed"}</option>
               <option value="relevant">
-                {t("已核查：与对象相关", "Reviewed: relevant")}
+                {"Reviewed: relevant"}
               </option>
               <option value="claim">
-                {t("公开指称：仍待证实", "Public allegation: unverified")}
+                {"Public allegation: unverified"}
               </option>
               <option value="opinion">
-                {t("评论意见", "Comment or opinion")}
+                {"Comment or opinion"}
               </option>
               <option value="excluded">
-                {t("排除：无关或重复", "Exclude: unrelated or duplicate")}
+                {"Exclude: unrelated or duplicate"}
               </option>
             </select>
           </label>
         ))}
       </details>
       <label>
-        {t("审核备注", "Review notes")}
+        {"Review notes"}
         <textarea
           value={review.notes}
-          disabled={!ready}
+
           maxLength={10000}
           onChange={(e) => update({ notes: e.target.value })}
         />
@@ -901,16 +838,30 @@ function ReviewPanel({
       <small aria-live="polite">
         {saved ? <Check size={13} /> : null}{" "}
         {saved
-          ? t("仅保存在此浏览器", "Saved in this browser only")
-          : t(
-              "浏览器无法保存，请导出记录",
-              "Browser storage unavailable; export your notes",
-            )}
+          ? "Saved in this browser only"
+          : "Browser storage unavailable; export your notes"}
       </small>
-      <button className="live-export" onClick={download}>
+      <button className="live-export review-goto" onClick={()=>{
+        try{sessionStorage.setItem("review-handoff",exportData());
+          // Force a full navigation so the offline build can read this tab’s handoff.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.assign("/review")}
+        catch{setFeedback("Export JSON and import it in the review desk.")}
+      }}>{"Continue in review desk →"}</button>
+      <button className="live-export" onClick={()=>download(exportData())}>
         <Download size={15} />{" "}
-        {t("导出来源与审核记录", "Export sources & review")}
+        {"Export sources & review"}
       </button>
+      <button className="alt-action" onClick={archive}>{"Save snapshot"}</button>
+      <small>{"Last 5 local snapshots per subject."}</small>
+      {history.map((h,i)=><div className="history-row" key={h.at}>
+        <button onClick={()=>download(h.contents)}>↓ {new Date(h.at).toLocaleString("en-GB")}</button>
+        <button onClick={()=>{
+          const next=history.filter((_,j)=>j!==i);
+          try { localStorage.setItem(key+":history",JSON.stringify(next)); setHistory(next); }
+          catch { setSaved(false); }
+        }}>{"Delete"}</button>
+      </div>)}
     </aside>
   );
 }
