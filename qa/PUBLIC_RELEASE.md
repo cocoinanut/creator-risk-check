@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [Verification](QA.md)
 
-This source release contains the local review desk, public research adapters, fictional scoring examples, an offline form and the optional macOS helper source. It does not deploy a hosted site or provide a managed model service.
+This source release contains the local review desk, public research adapters, fictional scoring examples, an offline form and the optional macOS helper source. The hosted preview runs a separate fictional case in the browser. The full workspace runs locally and includes no managed model service.
 
 ## Data and credentials
 

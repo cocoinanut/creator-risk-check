@@ -1,12 +1,22 @@
+![Creator Risk Check. Review evidence, compare creators and document your partnership decision.](docs/cover.png)
+
 # Creator Risk Check
 
-A local workspace for teams deciding whether to partner with a creator. Keep original evidence beside the claims it supports, compare candidates against one campaign brief, and export a decision with a clear rationale.
+[**Try the interactive demo**](https://cocoinanut.github.io/creator-risk-check/) · [**Download v0.2.0**](https://github.com/cocoinanut/creator-risk-check/releases/tag/v0.2.0) · [**Sample report (PDF)**](https://cocoinanut.github.io/creator-risk-check/sample-report.pdf)
 
-[Quick start](#quick-start) · [Walk through a case](#walk-through-a-case) · [Review guide](docs/REVIEW_DESK.md) · [Public sources](docs/PLATFORM_SETUP.md) · [Testing](qa/QA.md)
+A local-first workspace for influencer marketing teams. Trace a claim to its original source, compare creators against a campaign brief and record why you would proceed or pause.
 
-![The Events tab shows a disclosure allegation, a repost and a creator response in chronological order. All three are pending verification.](qa/timeline.png)
+**Start with the repost.** Open the [fictional campaign](https://cocoinanut.github.io/creator-risk-check/) and inspect record **E02**. Does it independently confirm the viewer’s claim? Compare three creators, pick one and print your decision. The guided demo needs no installation, sign-in or API key. It resets on refresh.
+
+![23-second walkthrough of inspecting a repost, comparing three fictional creators and putting a partnership on hold](docs/walkthrough.gif)
+
+[Run locally](#quick-start) · [Review guide](docs/REVIEW_DESK.md) · [Example CSV](docs/example-evidence.csv) · [Public sources](docs/PLATFORM_SETUP.md) · [Changelog](CHANGELOG.md) · [Launch kit](docs/LAUNCH_KIT.md)
 
 ## Quick start
+
+**Apple silicon Mac** — Download the [Mac ZIP from the release](https://github.com/cocoinanut/creator-risk-check/releases/tag/v0.2.0), extract it and open **Start Review Desk.command** with Node.js 22.13 or newer installed. Keep the terminal open and visit [the local workspace](http://127.0.0.1:5193/review). The preview package is unsigned.
+
+**From source** — Follow the steps below for the full workspace. The bundled local walkthrough uses two creators. The browser demo above adds a third candidate and only accepts fictional inputs.
 
 You need **Node.js 22.13 or newer**, npm and Git. The sample cases and manual review workflow run without API keys. The interface, offline intake form and report templates are in English. Original evidence keeps its own language.
 
@@ -22,6 +32,8 @@ Open [the fictional review](http://localhost:5173/review?demo=1). If the termina
 For your own project, open [the review desk](http://localhost:5173/review). Use the same browser, hostname and port each time. Browser storage is separate for each address.
 
 ## Walk through a case
+
+![Evidence timeline for the fictional disclosure dispute in the full workspace](qa/timeline.png)
 
 A viewer says a camera review lacked an ad disclosure. A roundup repeats the claim, and the creator says they added a disclosure later. What can the team actually establish?
 

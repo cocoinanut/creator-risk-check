@@ -1,0 +1,5 @@
+Date,Event,Source,URL,Role,Text
+2026-08-04,Disclosure question,Viewer,https://example.org/claim,Public allegation,A viewer says a sponsored camera unboxing lacked an ad label.
+2026-08-05,Disclosure question,Roundup,https://example.org/repost,Repost,A roundup quotes the same viewer without adding an original screenshot.
+2026-08-07,Disclosure question,Creator,https://example.org/reply,Creator response,The creator says a sponsorship notice was added to a pinned comment.
+2026-09-12,Separate camera review,Creator channel,https://example.org/review,Primary source,A different camera review opens with a clear sponsorship label.

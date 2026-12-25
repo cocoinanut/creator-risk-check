@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Creator Risk Check · Interactive preview</title>
+<meta name="description" content="Review a fictional sponsorship dispute, compare three creators and print a partnership review. No sign-in or API keys.">
+<meta property="og:image" content="https://cocoinanut.github.io/creator-risk-check/cover.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f5;color:#172f35;font:15px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--green:#125f50;--line:#dce6e3;--sub:#586f75}
+button,a,select{font:inherit;color:var(--green);font-weight:600;cursor:pointer;text-decoration:none}
+button,select,.btn{border:1px solid #c5d8d2;background:white;padding:9px 15px;border-radius:9px;font-size:14px}
+button:hover,.btn:hover{background:#ebf6f1}a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #22a887;outline-offset:3px}
+header{background:white;border-bottom:1px solid var(--line)}
+.wrap{width:min(1150px,93%);margin:auto}
+.flex,.wordmark,.line,nav,.actions,.profile,.row{display:flex;align-items:center;gap:12px}
+.flex{justify-content:space-between;flex-wrap:wrap}
+header .wrap{padding:17px 0}.wordmark{font-size:18px;letter-spacing:-.5px;font-weight:750}
+.logo,.avatar{background:#123e39;color:#b7f5d3;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;flex-shrink:0}
+header a,header button{font-size:13px}
+main{padding:32px 0 26px}h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3vw,36px);letter-spacing:-1.15px;line-height:1.2;margin-top:6px}
+h2{font-size:22px;letter-spacing:-.5px;line-height:1.25}h3{font-size:16px;line-height:1.4}p,small{color:var(--sub)}p{margin-top:7px}small{font-size:13px}
+.eyebrow{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:1.6px;color:var(--green)}
+.intro{margin-bottom:23px}.intro p{font-size:14px}
+nav{gap:4px;background:#e0eae7;padding:4px;border-radius:11px}nav button{background:transparent;border:0;font-size:14px;color:#445e60;flex:1;padding:10px 16px;white-space:nowrap}
+nav button[aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 4px #173c3620}
+.layout{display:grid;grid-template-columns:246px 1fr;gap:20px;align-items:start}
+.card,aside{border:1px solid var(--line);border-radius:15px;background:#fff;min-width:0;padding:25px}
+aside{padding:18px 14px}aside .eyebrow{padding:2px 10px 12px}
+.profile{width:100%;text-align:left;border:0;padding:13px 10px;font-weight:650;color:#173438;margin:3px 0;gap:10px}
+.avatar{border-radius:50%;font-variant-numeric:tabular-nums;background:#d9ede3;color:#125d50;font-size:13px}
+.profile small{display:block;font-weight:400;margin-top:2px;font-size:12px}
+.profile.active{background:#e5f4ec;color:var(--green)}
+.profile:nth-child(3) .avatar{background:#ece6fb;color:#61459c}.profile:nth-child(4) .avatar{background:#f8e7cf;color:#996320}
+.brief{border-top:1px solid var(--line);margin:18px 8px 4px;padding-top:20px}
+.brief .eyebrow{padding:0 0 9px}.brief p{margin-bottom:10px;font-size:13px}
+.pill{background:#fff1d9;color:#84500c;border-radius:7px;display:inline-block;padding:4px 9px;font-weight:600;font-size:12px;white-space:nowrap}
+.pill.good{background:#e0f4eb;color:#20644e}.pill.slate{background:#eaf0f3;color:#496371}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);background:#f2f7f5;border-radius:10px;margin:20px 0;padding:15px 0}
+.stats div{padding:0 20px;display:grid;gap:3px}.stats div+div{border-left:1px solid #d5e3de}
+.stats b{font-size:24px;line-height:1.2;letter-spacing:-.6px;font-weight:700;color:#104c42}
+.source{position:relative;display:grid;grid-template-columns:34px 1fr auto;gap:14px;padding:16px 0;border-top:1px solid var(--line);align-items:start}
+.source p{font-size:14px;line-height:1.5;margin-top:4px;color:#375159}
+.ident{border-radius:9px;background:#eaf2f0;color:var(--green);font-size:12px;display:grid;place-items:center;height:32px;font-weight:750}
+.line{gap:8px;flex-wrap:wrap}.line b{font-size:14px}
+.source button{padding:5px 11px;margin-top:1px;font-size:13px}
+.note{background:#eff5f3;border-left:3px solid #69ad94;padding:10px 14px;border-radius:0 7px 7px 0;margin-top:10px;font-size:14px;color:#315b53}
+.primary{background:var(--green);color:white;border-color:var(--green)}.primary:hover{background:#104f43;text-decoration:none}
+.controls{margin-top:14px;padding-top:17px;border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;margin:19px 0;font-size:14px;text-align:left}th,td{border-bottom:1px solid var(--line);padding:14px 12px;vertical-align:top}th{font-size:13px;background:#f0f6f4}td:first-child{color:var(--sub)}.pick{padding:0;background:none;border:none;text-align:left}
+.scroll{overflow-x:auto}.scroll td,.scroll th{min-width:132px}
+.decision{background:#eaf6f0;padding:16px 18px;margin:18px 0;border-radius:10px}
+.decision select{max-width:100%}article h3{margin-top:20px}article li{margin:6px 0}
+footer{font-size:13px;color:var(--sub);padding:20px 0 36px}
+@media(max-width:880px){.layout{grid-template-columns:1fr;gap:13px}aside{display:flex;gap:5px;padding:5px;overflow:auto}.brief,aside .eyebrow{display:none}.profile{flex:1;min-width:0;font-size:13px;padding:9px 8px;justify-content:center}.avatar{display:none}nav{width:100%;margin-top:5px}.intro{margin-bottom:13px}main{padding-top:20px}}
+@media(max-width:570px){.wrap{width:94%}.actions{gap:10px}.actions button,.actions .btn{padding:6px 9px}.wordmark{font-size:16px;gap:7px}header .wrap{gap:10px;padding:12px 0}.card{padding:16px}.profile{font-size:12px;line-height:1.3}.profile small{display:none}nav button{font-size:13px;padding:9px 4px}.stats div{padding:0 10px}.stats small{font-size:11px}.stats b{font-size:21px}.stats{margin:15px 0}.source{grid-template-columns:30px 1fr;gap:8px}.source button{grid-column:2;justify-self:start}.controls .actions{flex-wrap:wrap}.intro p{font-size:13px}.scroll th:first-child,.scroll td:first-child{position:sticky;left:0;background:#f3f7f5;min-width:90px}h2{font-size:20px}}
+@media print{body{background:white}header,.intro,aside,nav,footer,.controls,button,select,.actions,.no-print{display:none!important}.layout{display:block}.card{border:none;padding:0}main{padding:0}.wrap{width:100%}.decision{break-inside:avoid}article li{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div class="wrap flex"><div class="wordmark"><span class="logo"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4M3 15v4q0 2 2 2h4m6 0h4q2 0 2-2v-4M7 12l3 3 7-7"/></svg></span>Creator Risk Check</div>
+<div class="actions"><button data-reset>Reset demo</button><a class="btn" href="sample-report.pdf" download>Sample PDF ↓</a><a href="https://github.com/cocoinanut/creator-risk-check">GitHub ↗</a></div></div></header>
+<main class="wrap"><div class="flex intro"><div><div class="eyebrow">Interactive preview &nbsp; / &nbsp; Fictional data</div><h1>Who fits the campaign?</h1><p>Inspect the evidence, compare three creators and try a review decision.</p></div>
+<nav aria-label="Review steps"><button data-view="0">Evidence</button><button data-view="1">Compare</button><button data-view="2">Report</button></nav></div>
+<div class="layout"><aside aria-label="Creators"></aside><section class="card" id="view" aria-live="polite"></section></div>
+<footer class="flex"><span>Fictional examples only. Your choices reset on reload. No uploads or API calls.</span><a href="https://github.com/cocoinanut/creator-risk-check#quick-start">Run the full review desk locally ↗</a></footer></main>
+<script>
+const people=[
+ {name:"Weekend Unboxed",initials:"WU",topic:"Tech reviews",audience:"Students",price:16000,topicFit:"Tech, photography",issue:"Sponsorship disclosure",next:"Ask for the original upload and its edit history. Agree on a visible disclosure before publication.",summary:"A viewer questioned a disclosure. The roundup repeats that account, and the creator describes a later edit. The original disclosure remains unverified.",records:[
+ ["04 Aug","Public allegation","A viewer says a sponsored camera unboxing lacked an ad label.","The original upload is missing. Record this as a viewer account until the publication can be checked."],
+ ["05 Aug","Repost","A roundup quotes the same viewer without adding an original screenshot.","Both posts trace back to one viewer. The second publication adds no independent confirmation."],
+ ["07 Aug","Creator response","The creator says a sponsorship notice was added to a pinned comment.","The reply describes a later action. It does not establish what viewers saw when the post first went live."],
+ ["12 Sep","Primary source","A different camera review opens with a clear sponsorship label.","This verified post documents one later disclosure. It cannot settle the August allegation.",true]]},
+ {name:"Forest Notes",initials:"FN",topic:"Travel photography",audience:"Photography enthusiasts",price:21000,topicFit:"Photography",issue:"Audience and exclusivity",next:"Request a dated audience breakdown and negotiate the fee before shortlisting.",summary:"The creator describes an audience match and no recent category conflicts. Neither statement is independently confirmed. The fee exceeds the brief by CNY 3,000.",records:[
+ ["11 Sep","Creator statement","The creator reports weekly travel photography tutorials and no recent work with a competing camera brand.","Request a dated partnership list and audience figures shared with permission."]]},
+ {name:"Aran Outdoors",initials:"AO",topic:"Outdoor challenges",audience:"Adventure viewers",price:14500,topicFit:"No direct match",issue:"Equipment safety",next:"Ask for the safety plan, confirm whether demonstrations are supervised and request a revised shot list.",summary:"A clip shows a camera mount used beside a trail. An edit adds a safety note. Neither record establishes whether supervision was in place.",records:[
+ ["02 Sep","Primary source","A trail demonstration shows a camera mounted close to a drop.","The clip confirms the location. It cannot show what took place off camera.",true],
+ ["06 Sep","Corrective action","The creator reports adding a supervision notice after viewer feedback.","Compare the revision history with the original. Check whether the new brief covers physical safeguards."],
+ ["09 Sep","Commentary","A viewer asks whether the demonstration was supervised.","A question alone cannot establish that safety procedures were absent."]]}
+];
+const money=n=>"CNY "+n.toLocaleString("en-US");
+const labels=["Under review","Shortlist","Proceed with conditions","Put on hold"];
+let current=0,step=0,decisions=[0,0,0];
+const view=document.querySelector("#view");
+const count=p=>p.records.filter(r=>r[4]).length;
+const ref=i=>"E0"+(i+1);
+function render(){
+ const p=people[current],verified=count(p);
+ document.querySelectorAll("nav button").forEach((el,i)=>el.setAttribute("aria-pressed",String(i===step)));
+ document.querySelector("aside").innerHTML='<div class="eyebrow">Creators · 3</div>'+people.map((x,i)=>'<button class="profile '+(i===current?'active':'')+'" aria-pressed="'+(i===current)+'" data-person="'+i+'"><span class="avatar">'+x.initials+'</span><span>'+x.name+'<small>'+x.topic+'</small></span></button>').join('')+'<div class="brief"><div class="eyebrow">Campaign brief</div><h3>Spring pocket camera</h3><p>Clearbrook Imaging · Fictional</p><p>Reach students and photography enthusiasts with a hands-on tutorial. Clearly disclose sponsorships.</p><b>CNY 18,000</b><br><small>Budget per creator</small></div>';
+ if(step===0){
+ view.innerHTML='<div class="flex"><h2>'+p.name+'</h2><span class="pill">'+p.issue+'</span></div><p>'+p.topic+' · '+p.audience+'</p><div class="stats"><div><b>'+p.records.length+'</b><small>Evidence records</small></div><div><b>'+verified+'</b><small>Verified records</small></div><div><b>'+money(p.price).slice(4)+'</b><small>Quote in CNY</small></div></div>'+p.records.map((r,i)=>'<div class="source"><div class="ident">'+ref(i)+'</div><div><div class="line"><b>'+r[1]+'</b><small>'+r[0]+' 2026</small><span class="pill '+(r[4]?'good':'slate')+'">'+(r[4]?'Verified':'Pending')+'</span></div><p>'+r[2]+'</p><div class="note" hidden id="note'+i+'">'+r[3]+'</div></div><button aria-expanded="false" aria-controls="note'+i+'" data-inspect="'+i+'">Inspect</button></div>').join('')+'<div class="controls flex"><small>Open a record to see what it supports.</small><button class="primary" data-view="1">Compare creators →</button></div>';
+ }else if(step===1){
+ const data=[["Audience",x=>x.audience],["Shared topics",x=>x.topicFit],["Quote",x=>money(x.price)],["Budget fit",x=>'<span class="pill '+(x.price>18000?'':'good')+'">'+money(Math.abs(x.price-18000)).slice(4)+(x.price>18000?' over':' under')+'</span>'],["Verified records",x=>count(x)+' of '+x.records.length],["Check next",x=>x.issue],["Draft decision",(x,i)=>labels[decisions[i]]]];
+ view.innerHTML='<h2>Compare creators</h2><p>One camera campaign · CNY 18,000 per creator · Select a name to return to the evidence.</p><div class="scroll"><table><thead><tr><th>Criteria</th>'+people.map((x,i)=>'<th><button class="pick" data-person="'+i+'">'+x.name+' ↗</button></th>').join('')+'</tr></thead><tbody>'+data.map(([k,f])=>'<tr><td>'+k+'</td>'+people.map((x,i)=>'<td>'+f(x,i)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><div class="note">A quote within budget leaves the evidence questions open. Review each source before deciding.</div><div class="controls flex"><small>Selected creator · '+p.name+'</small><button class="primary" data-view="2">Review decision →</button></div>';
+ }else{
+ view.innerHTML='<article><div class="eyebrow">Creator Risk Check &nbsp; / &nbsp; Fictional report</div><div class="flex" style="margin-top:10px"><h2>'+p.name+'</h2><span class="pill">Draft · Human review</span></div><p>Spring pocket camera · '+money(p.price)+' · '+p.audience+'</p><div class="decision"><div class="flex"><b id="choice">'+labels[decisions[current]]+'</b><select aria-label="Draft decision">'+labels.map((v,i)=>'<option value="'+i+'" '+(i===decisions[current]?'selected':'')+'>'+v+'</option>').join('')+'</select></div><p>'+p.next+'</p></div><h3>Evidence summary</h3><p>'+p.summary+'</p><h3>Evidence index</h3><ol>'+p.records.map((r,i)=>'<li><b>'+ref(i)+' · '+r[1]+'</b> — '+r[2]+'</li>').join('')+'</ol><p>'+verified+' of '+p.records.length+' records verified. This draft contains a simulated reviewer choice. No automated score is assigned.</p></article><div class="controls flex"><button data-view="0">← Revisit evidence</button><div class="actions"><a class="btn" href="sample-report.pdf" download>Sample PDF ↓</a><button class="primary" data-print>Print this draft</button></div></div>';
+ view.querySelector('select').onchange=e=>{decisions[current]=Number(e.target.value);document.querySelector("#choice").textContent=labels[decisions[current]]};
+ }
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.hasAttribute("data-print")){window.print();return}
+ if(b.hasAttribute("data-inspect")){const note=document.getElementById(b.getAttribute("aria-controls"));note.hidden=!note.hidden;b.textContent=note.hidden?"Inspect":"Close";b.setAttribute("aria-expanded",String(!note.hidden));return}
+ if(b.hasAttribute("data-reset")){current=step=0;decisions=[0,0,0]}
+ else if(b.dataset.person!==undefined){current=Number(b.dataset.person);step=0}
+ else if(b.dataset.view!==undefined)step=Number(b.dataset.view);
+ else return;
+ render();window.scrollTo(0,0);
+});
+render();
+</script>
+</body></html>
